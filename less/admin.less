@@ -20,6 +20,12 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+
+    // The modal's body is the same grey as a plain button: give them the inputs' surface.
+    .Button {
+      background: var(--body-bg);
+      color: var(--control-color);
+    }
   }
 
   &-pair {
@@ -177,6 +183,24 @@
     border-bottom: 1px solid var(--control-bg);
   }
 
+  // Phones: the name on its own line, the new light and dark pills under it
+  // (the current color is left out, so the two that matter have room).
+  @media (max-width: 600px) {
+    &-head,
+    .LiveryRow {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .LiveryRow-name {
+      grid-column: ~"1 / -1";
+    }
+
+    .LiveryRow-now,
+    &-head span:nth-child(-n + 2) {
+      display: none;
+    }
+  }
+
   &-head {
     font-size: 12px;
     font-weight: 600;
@@ -222,22 +246,12 @@
     font-size: 12px;
   }
 
-  // Phones: the name on its own line, the three pills under it.
-  @media (max-width: 600px) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-
-    &-name {
-      grid-column: ~"1 / -1";
-    }
-  }
 }
 
-.LiveryPalette-head {
-  @media (max-width: 600px) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+.LiveryPalette-controls .Checkbox {
+  margin-top: 10px;
+}
 
-    span:first-child {
-      display: none;
-    }
-  }
+.LiveryPage-section > .helpText {
+  margin-bottom: 16px;
 }

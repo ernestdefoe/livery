@@ -10,7 +10,7 @@ import humanTime from 'flarum/common/helpers/humanTime';
 import classList from 'flarum/common/utils/classList';
 import Stream from 'flarum/common/utils/Stream';
 import type Tag from 'ext:flarum/tags/common/models/Tag';
-import { contrast, parseHex } from '../../common/colors';
+import { contrast, fixContrast, parseHex } from '../../common/colors';
 import { darkColorFor, shownText } from '../../common/look';
 import { childShade, palette, SCHEMES, type Scheme } from '../../common/palette';
 import { adminTokens, baseColors, t } from '../util';
@@ -220,14 +220,19 @@ export default class LiveryPage extends ExtensionPage {
     });
 
     const own = ordered.filter((o) => !(this.shadeChildren && o.parent));
-    const colors = base ? palette(base, this.scheme, own.length, this.seed) : [];
+    // A generated color whose text would stay under 4.5:1 is nudged lighter or darker until it reads.
+    const readable = (hex: string) => {
+      const text = shownText(hex, null, this.autoText(), adminTokens());
+      return contrast(hex, text) < 4.5 ? fixContrast(hex, text) : hex;
+    };
+    const colors = base ? palette(base, this.scheme, own.length, this.seed).map(readable) : [];
     const result = new Map<Tag, string | null>();
 
     own.forEach((o, i) => result.set(o.tag, this.keeps(o.tag) ? parseHex(o.tag.color()) : colors[i] || null));
     ordered.forEach((o) => {
       if (!result.has(o.tag)) {
         const parentColor = result.get(o.parent!) || parseHex(o.parent!.color());
-        result.set(o.tag, this.keeps(o.tag) || !parentColor ? parseHex(o.tag.color()) : childShade(parentColor, o.sibling));
+        result.set(o.tag, this.keeps(o.tag) || !parentColor ? parseHex(o.tag.color()) : readable(childShade(parentColor, o.sibling)));
       }
     });
 

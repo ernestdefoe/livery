@@ -27,10 +27,14 @@ export default class Painter {
   private style: HTMLStyleElement | null = null;
   private queued = false;
 
+  /** Bumped on every color scheme change, so retained list items know to redraw. */
+  version = 0;
+
   constructor() {
     // A color scheme change (the member's switch, the system's, a theme's
     // own toggle) changes every tag's colors: start over and redraw.
     new MutationObserver(() => {
+      this.version++;
       this.rules.clear();
       this.signatures.clear();
       this.tokens = null;
@@ -71,7 +75,7 @@ export default class Painter {
     if (!text) {
       this.rules.delete(slug);
     } else {
-      const s = slug.replace(/["\\]/g, '\\$&');
+      const s = cssString(slug);
       const core = coreIsDark(bg, tokens.threshold) ? tokens.onDark : tokens.onLight;
 
       // Always: --tag-text for anything that paints a tag's color itself (Postcards' panel).
@@ -79,8 +83,12 @@ export default class Painter {
 
       // Only where core would pick differently, so a theme's own tag styling is left alone otherwise.
       if (text !== core) {
+        // A link to a tag with a non-Latin slug may carry it percent-encoded.
+        const hrefs = [...new Set([slug, encodeURIComponent(slug)])].map(cssString);
+        const selectors = hrefs.flatMap((h) => [`a.TagLabel[href$="/t/${h}"]`, `.TagTile:has(>a.TagTile-info[href$="/t/${h}"])`]);
+
         css +=
-          `a.TagLabel[href$="/t/${s}"],.TagTile:has(>a.TagTile-info[href$="/t/${s}"]),[data-livery="${s}"]` +
+          `${selectors.join(',')},[data-livery="${s}"]` +
           `{--contrast-color:${text}!important;--tag-color:${text}!important;color:${text}!important}`;
       }
 
@@ -111,4 +119,9 @@ export default class Painter {
   private readTokens(): Tokens {
     return (this.tokens ??= readTokens());
   }
+}
+
+/** A value safe inside a double-quoted CSS string: quotes, backslashes and line breaks escaped as code points. */
+function cssString(value: string): string {
+  return value.replace(/["\\\n\r\f]/g, (c) => `\\${c.charCodeAt(0).toString(16)} `);
 }

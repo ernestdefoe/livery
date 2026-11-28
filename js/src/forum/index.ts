@@ -1,6 +1,7 @@
 import app from 'flarum/forum/app';
 import { extend, override } from 'flarum/common/extend';
 import DiscussionHero from 'flarum/forum/components/DiscussionHero';
+import DiscussionListItem from 'flarum/forum/components/DiscussionListItem';
 import IndexSidebar from 'flarum/forum/components/IndexSidebar';
 import Tag from 'ext:flarum/tags/common/models/Tag';
 import TagHero from 'ext:flarum/tags/forum/components/TagHero';
@@ -16,6 +17,13 @@ app.initializers.add('ernestdefoe-livery', () => {
   // core's labels, tiles and heroes and every other extension's too.
   override(Tag.prototype, 'color', function (this: Tag, original: () => string | null) {
     return painter.paint(this, original());
+  });
+
+  // A discussion list item skips redraws until its discussion changes, so a
+  // scheme switch on the same page (a theme's toggle, the system going dark)
+  // would leave its tag labels in the old colors.
+  extend(DiscussionListItem.prototype, 'oninit', function (this: DiscussionListItem) {
+    this.subtree?.check(() => painter.version);
   });
 
   // The heroes and the tag's New Discussion button are colored by core
