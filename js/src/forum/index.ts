@@ -7,6 +7,7 @@ import Tag from 'ext:flarum/tags/common/models/Tag';
 import TagHero from 'ext:flarum/tags/forum/components/TagHero';
 import sortTags from 'ext:flarum/tags/common/utils/sortTags';
 import Painter from './Painter';
+import type Mithril from 'mithril';
 
 export { default as extend } from './extend';
 
@@ -28,21 +29,21 @@ app.initializers.add('ernestdefoe-livery', () => {
 
   // The heroes and the tag's New Discussion button are colored by core
   // without a link to the tag, so they carry its slug for the text rule.
-  extend(TagHero.prototype, 'view', function (this: TagHero, vdom: any) {
+  extend(TagHero.prototype, 'view', function (this: TagHero, vdom: JSX.Element | null) {
     const tag = this.attrs.model;
-    if (tag.color() && vdom?.attrs) vdom.attrs['data-livery'] = tag.slug();
+    if (tag.color() && vdom?.attrs) (vdom.attrs as Record<string, unknown>)['data-livery'] = tag.slug();
   });
 
-  extend(DiscussionHero.prototype, 'view', function (this: DiscussionHero, vdom: any) {
+  extend(DiscussionHero.prototype, 'view', function (this: DiscussionHero, vdom: JSX.Element | null) {
     const tags = sortTags((this.attrs.discussion.tags() || []) as Tag[]);
-    if (tags[0]?.color() && vdom?.attrs) vdom.attrs['data-livery'] = tags[0].slug();
+    if (tags[0]?.color() && vdom?.attrs) (vdom.attrs as Record<string, unknown>)['data-livery'] = tags[0].slug();
   });
 
   extend(IndexSidebar.prototype, 'items', function (items) {
-    const tag = (app as any).currentTag?.() as Tag | undefined;
+    const tag = app.currentTag();
     if (!tag?.color() || !items.has('newDiscussion')) return;
 
-    const button = items.get('newDiscussion') as any;
+    const button = items.get('newDiscussion') as Mithril.Vnode<Record<string, unknown>>;
     if (button?.attrs) button.attrs['data-livery'] = tag.slug();
   });
 });

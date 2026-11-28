@@ -42,66 +42,95 @@ export default class TagColorFields extends Component<Attrs> {
   }
 
   view() {
-    const { color, livery } = this.attrs;
-    const light = hex(color);
+    const light = hex(this.attrs.color);
 
     return (
       <div className="Form-group LiveryFields">
-        <div className="LiveryFields-generate">
-          <Button className="Button" icon="fas fa-dice" onclick={() => color(randomColor())}>
-            {t('edit_tag.random')}
-          </Button>
-          <Button className="Button" icon="fas fa-sun" onclick={() => color(randomColor('light'))}>
-            {t('edit_tag.random_light')}
-          </Button>
-          <Button className="Button" icon="fas fa-moon" onclick={() => color(randomColor('dark'))}>
-            {t('edit_tag.random_dark')}
-          </Button>
-        </div>
-
-        <label>{t('edit_tag.text_label')}</label>
-        <Select
-          value={this.textMode}
-          options={{ auto: t('edit_tag.text_auto'), custom: t('edit_tag.text_custom') }}
-          onchange={(v: 'auto' | 'custom') => {
-            this.textMode = v;
-            if (v === 'auto') {
-              livery.textColor('');
-              livery.textColorDark('');
-            }
-          }}
-        />
-        {this.textMode === 'custom' && (
-          <div className="LiveryFields-pair">
-            <ColorPreviewInput className="FormControl" placeholder={t('edit_tag.light_placeholder')} bidi={livery.textColor} />
-            <ColorPreviewInput className="FormControl" placeholder={t('edit_tag.dark_placeholder')} bidi={livery.textColorDark} />
-          </div>
-        )}
-
-        <label>{t('edit_tag.dark_label')}</label>
-        <Select
-          value={this.darkMode}
-          options={{
-            '': t('edit_tag.dark_default', { choice: t(`settings.dark_${forumDarkMode() === 'auto' ? 'auto' : 'same'}`) }),
-            same: t('settings.dark_same'),
-            auto: t('settings.dark_auto'),
-            custom: t('edit_tag.dark_custom'),
-          }}
-          onchange={(v: '' | 'same' | 'auto' | 'custom') => {
-            this.darkMode = v;
-            livery.colorDark(v === 'custom' ? '' : v);
-          }}
-        />
-        {this.darkMode === 'custom' && <ColorPreviewInput className="FormControl" placeholder="#3b4b66" bidi={livery.colorDark} />}
-
-        <Switch state={livery.locked()} onchange={livery.locked}>
-          {t('edit_tag.lock_label')}
-        </Switch>
-        <div className="helpText">{t('edit_tag.lock_help')}</div>
-
+        {this.generateView()}
+        {this.textView()}
+        {this.darkView()}
+        {this.lockView()}
         {light ? this.preview(light) : <div className="helpText">{t('edit_tag.preview_needs_color')}</div>}
       </div>
     );
+  }
+
+  /** Random colors, like the original generator: any brightness, light or dark. */
+  private generateView() {
+    const { color } = this.attrs;
+
+    return (
+      <div className="LiveryFields-generate">
+        <Button className="Button" icon="fas fa-dice" onclick={() => color(randomColor())}>
+          {t('edit_tag.random')}
+        </Button>
+        <Button className="Button" icon="fas fa-sun" onclick={() => color(randomColor('light'))}>
+          {t('edit_tag.random_light')}
+        </Button>
+        <Button className="Button" icon="fas fa-moon" onclick={() => color(randomColor('dark'))}>
+          {t('edit_tag.random_dark')}
+        </Button>
+      </div>
+    );
+  }
+
+  private textView() {
+    const { livery } = this.attrs;
+
+    return [
+      <label>{t('edit_tag.text_label')}</label>,
+      <Select
+        value={this.textMode}
+        options={{ auto: t('edit_tag.text_auto'), custom: t('edit_tag.text_custom') }}
+        onchange={(v: 'auto' | 'custom') => {
+          this.textMode = v;
+          if (v === 'auto') {
+            livery.textColor('');
+            livery.textColorDark('');
+          }
+        }}
+      />,
+      this.textMode === 'custom' && (
+        <div className="LiveryFields-pair">
+          <ColorPreviewInput className="FormControl" placeholder={t('edit_tag.light_placeholder')} bidi={livery.textColor} />
+          <ColorPreviewInput className="FormControl" placeholder={t('edit_tag.dark_placeholder')} bidi={livery.textColorDark} />
+        </div>
+      ),
+    ];
+  }
+
+  private darkView() {
+    const { livery } = this.attrs;
+    const forumChoice = t(`settings.dark_${forumDarkMode() === 'auto' ? 'auto' : 'same'}`);
+
+    return [
+      <label>{t('edit_tag.dark_label')}</label>,
+      <Select
+        value={this.darkMode}
+        options={{
+          '': t('edit_tag.dark_default', { choice: forumChoice }),
+          same: t('settings.dark_same'),
+          auto: t('settings.dark_auto'),
+          custom: t('edit_tag.dark_custom'),
+        }}
+        onchange={(v: '' | 'same' | 'auto' | 'custom') => {
+          this.darkMode = v;
+          livery.colorDark(v === 'custom' ? '' : v);
+        }}
+      />,
+      this.darkMode === 'custom' && <ColorPreviewInput className="FormControl" placeholder="#3b4b66" bidi={livery.colorDark} />,
+    ];
+  }
+
+  private lockView() {
+    const { livery } = this.attrs;
+
+    return [
+      <Switch state={livery.locked()} onchange={livery.locked}>
+        {t('edit_tag.lock_label')}
+      </Switch>,
+      <div className="helpText">{t('edit_tag.lock_help')}</div>,
+    ];
   }
 
   private preview(light: string) {

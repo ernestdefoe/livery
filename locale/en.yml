@@ -28,7 +28,7 @@ ernestdefoe-livery:
       only_uncolored: Only tags with no color yet
       shuffle: Shuffle
       apply: "{count, plural, =0 {Nothing to apply} one {Apply to # tag} other {Apply to # tags}}"
-      apply_help: "Locked tags keep their colors. Recolored tags go back to automatic text colors. Undo works on the last {keep} changes, newest first."
+      apply_help: Locked tags keep their colors. Recolored tags go back to automatic text colors. Recent changes can be undone, newest first.
       undo: "{count, plural, one {Undo last change (# tag, {time})} other {Undo last change (# tags, {time})}}"
       applied: "{count, plural, one {# tag recolored.} other {# tags recolored.}}"
       undone: The last change was undone.
@@ -71,3 +71,6 @@ ernestdefoe-livery:
     locked_tag: One of the tags is locked. Reload the page and try again.
     bad_color: "Every color must be a six-digit hex color like #3a7bd5."
     undo_newest_first: Only the newest change can be undone. Undo the newer one first.
+    nothing_to_apply: There are no tag colors to apply.
+    too_many: "Livery recolors up to {max} tags in one change. Lock some tags, or turn on Only tags with no color yet, and apply again."
+    busy: Another color change is being saved. Try again in a moment.

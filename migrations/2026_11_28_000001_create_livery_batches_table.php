@@ -10,7 +10,7 @@ use Illuminate\Database\Schema\Blueprint;
 return Migration::createTable('livery_batches', function (Blueprint $table) {
     $table->increments('id');
     $table->unsignedInteger('user_id')->nullable();
-    $table->text('snapshot');
+    $table->mediumText('snapshot');
     $table->dateTime('created_at');
 
     $table->foreign('user_id')->references('id')->on('users')->nullOnDelete();

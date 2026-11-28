@@ -6,9 +6,10 @@ use ErnestDefoe\Livery\LiveryTag;
 use Flarum\Tags\Event\Deleting;
 
 /**
- * A deleted tag's Livery row goes with it. The foreign key does this on MySQL
- * and PostgreSQL; SQLite does not enforce foreign keys unless asked, so the
- * row is removed here on every driver.
+ * A deleted tag's Livery row goes with it. The foreign key normally does
+ * this, but SQLite enforces foreign keys only on connections that switch them
+ * on (Flarum's installer does; other setups, like flarum/testing's, don't), so
+ * the row is also removed here, on every driver.
  */
 class ForgetDeletedTag
 {

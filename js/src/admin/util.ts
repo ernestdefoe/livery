@@ -1,4 +1,5 @@
 import app from 'flarum/admin/app';
+import isExtensionEnabled from 'flarum/admin/utils/isExtensionEnabled';
 import { parseHex } from '../common/colors';
 import { readTokens, type Tokens } from '../common/tokens';
 
@@ -6,17 +7,24 @@ export const EXT = 'ernestdefoe-livery';
 
 export const t = (key: string, params: Record<string, unknown> = {}) => app.translator.trans(`${EXT}.admin.${key}`, params);
 
+/** A switch setting as Flarum hands it over: true, '1' or 1 when on. */
+export const isOn = (value: unknown): boolean => value === true || value === '1' || value === 1;
+
 /** A setting as the admin payload has it: Flarum sends registered defaults too. */
 const setting = (key: string): unknown => (app.data.settings as Record<string, unknown>)[`${EXT}.${key}`];
 
 export const forumDarkMode = (): string => String(setting('dark_mode'));
 
-export const forumAutoText = (): boolean => {
-  const v = setting('auto_text');
-  return v === true || v === '1' || v === 1;
-};
+export const forumAutoText = (): boolean => isOn(setting('auto_text'));
 
-/** The colors a palette can start from: the forum's two theme colors, and Bespoke's brand color when Bespoke is on. */
+type BespokeTheme = { tokens?: { color?: { brand?: { light?: string } } } };
+
+/**
+ * The colors a palette can start from: the forum's two theme colors, and
+ * Bespoke's brand color when Bespoke is enabled. Bespoke publishes its theme
+ * tokens as the `bespoke.published` forum attribute (its widgets read the
+ * same document), so nothing private is read here.
+ */
 export function baseColors(): Record<string, string> {
   const settings = app.data.settings as Record<string, string | undefined>;
   const bases: Record<string, string> = {};
@@ -26,26 +34,12 @@ export function baseColors(): Record<string, string> {
   if (primary) bases.primary = primary;
   if (secondary) bases.secondary = secondary;
 
-  if (enabled('ernestdefoe-bespoke')) {
-    try {
-      const doc = JSON.parse(settings['bespoke.published'] || '{}');
-      const brand = parseHex(doc?.tokens?.color?.brand?.light ?? doc?.color?.brand?.light);
-      if (brand) bases.bespoke = brand;
-    } catch {
-      // A theme that was never published has no brand color to offer; the forum's own colors remain.
-    }
+  if (isExtensionEnabled('ernestdefoe-bespoke')) {
+    const brand = parseHex(app.forum.attribute<BespokeTheme | null>('bespoke.published')?.tokens?.color?.brand?.light);
+    if (brand) bases.bespoke = brand;
   }
 
   return bases;
-}
-
-function enabled(id: string): boolean {
-  try {
-    return (JSON.parse((app.data.settings as Record<string, string>).extensions_enabled || '[]') as string[]).includes(id);
-  } catch {
-    // An unreadable list means no optional integration is offered.
-    return false;
-  }
 }
 
 let tokens: Tokens | null = null;

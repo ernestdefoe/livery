@@ -42,7 +42,7 @@ Livery doesn't restyle tags itself. It gives every tag its dark-mode color throu
 
 - **Flarum's own Color field stays the source of truth** for light mode. Remove Livery and every tag keeps its colors.
 - **Every color is checked** to be a six-digit hex color before it is saved, since colors end up in a stylesheet.
-- **Light.** The forum gets about 6 KB of JavaScript, no CSS file and no extra queries on its pages; the API reads all of a page's tags in one query.
+- **Light.** The forum gets under 3 KB of JavaScript (gzipped) and no CSS file. Livery's values for every tag on a page come in one small query, however many tags there are.
 - **Requires** Flarum 2, `flarum/tags` and PHP 8.3.
 
 ## Moving from Tags Color Generator

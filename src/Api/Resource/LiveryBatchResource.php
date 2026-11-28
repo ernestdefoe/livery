@@ -11,10 +11,11 @@ use Flarum\Api\Resource\AbstractDatabaseResource;
 use Flarum\Api\Schema;
 use Flarum\Api\Sort\SortColumn;
 use Flarum\Foundation\ValidationException;
+use Flarum\Locale\TranslatorInterface;
 use Flarum\Tags\Tag;
+use Illuminate\Contracts\Cache\LockProvider;
+use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Database\ConnectionInterface;
-use Illuminate\Database\Query\Expression;
-use Symfony\Contracts\Translation\TranslatorInterface;
 use Tobyz\JsonApiServer\Context as OriginalContext;
 
 /**
@@ -23,19 +24,25 @@ use Tobyz\JsonApiServer\Context as OriginalContext;
  * - Create applies a list of tag colors in one transaction and keeps the
  *   values it replaced.
  * - Delete is Undo: it puts those values back. Only the newest change can be
- *   undone, so an undo never brings back colors a later change replaced.
+ *   undone, so an undo never brings back colors a later change replaced, and
+ *   a tag locked since then keeps its colors.
  * - Index lists the changes that can still be undone, newest first.
  *
  * @extends AbstractDatabaseResource<LiveryBatch>
  */
 class LiveryBatchResource extends AbstractDatabaseResource
 {
-    /** A forum with more tags than this colors them in more than one go. */
+    /**
+     * The most tags one change may recolor. A larger request is refused with
+     * a message that says how to split it (lock tags, or color only the
+     * uncolored ones), never cut short.
+     */
     public const MAX_TAGS = 1000;
 
     public function __construct(
         protected ConnectionInterface $db,
         protected TranslatorInterface $translator,
+        protected Cache $cache,
     ) {
     }
 
@@ -66,7 +73,7 @@ class LiveryBatchResource extends AbstractDatabaseResource
         return [
             Schema\DateTime::make('createdAt'),
             Schema\Integer::make('tagCount')
-                ->get(fn (LiveryBatch $batch) => count($batch->snapshot)),
+                ->get(fn (LiveryBatch $batch) => count($batch->snapshot ?? [])),
 
             // The request's list of { id, color, colorDark, textColor, textColorDark }.
             Schema\Arr::make('changes')
@@ -74,8 +81,6 @@ class LiveryBatchResource extends AbstractDatabaseResource
                 ->writableOnCreate()
                 ->visible(false)
                 ->rule('array')
-                ->rule('min:1')
-                ->rule('max:'.self::MAX_TAGS)
                 ->set(function (LiveryBatch $batch, mixed $value) {
                     $batch->pendingChanges = is_array($value) ? array_values($value) : [];
                 }),
@@ -97,7 +102,7 @@ class LiveryBatchResource extends AbstractDatabaseResource
     {
         $changes = $this->validated($model->pendingChanges);
 
-        return $this->db->transaction(function () use ($model, $context, $changes) {
+        return $this->locked(fn () => $this->db->transaction(function () use ($model, $context, $changes) {
             $ids = array_keys($changes);
             $tags = Tag::query()->whereIn('id', $ids)->pluck('color', 'id');
             $rows = LiveryTag::query()->whereIn('tag_id', $ids)->get()->keyBy('tag_id');
@@ -137,7 +142,7 @@ class LiveryBatchResource extends AbstractDatabaseResource
             LiveryBatch::query()->whereNotIn('id', $keep)->delete();
 
             return $model;
-        });
+        }));
     }
 
     /**
@@ -148,23 +153,25 @@ class LiveryBatchResource extends AbstractDatabaseResource
      */
     public function delete(object $model, OriginalContext $context): void
     {
-        if (LiveryBatch::query()->where('id', '>', $model->id)->exists()) {
-            $this->fail('undo_newest_first');
-        }
+        $this->locked(fn () => $this->db->transaction(function () use ($model) {
+            if (LiveryBatch::query()->where('id', '>', $model->id)->exists()) {
+                $this->fail('undo_newest_first');
+            }
 
-        $this->db->transaction(function () use ($model) {
             $previous = [];
-            foreach ($model->snapshot as $entry) {
+            foreach ($model->snapshot ?? [] as $entry) {
                 $previous[(int) $entry['id']] = $entry;
             }
 
-            // A tag deleted since then has nothing to restore.
-            $existing = Tag::query()->whereIn('id', array_keys($previous))->pluck('id')->all();
+            // A tag deleted since then has nothing to restore, and one locked
+            // since then keeps the colors it was locked with.
+            $locked = LiveryTag::query()->whereIn('tag_id', array_keys($previous))->where('locked', true)->pluck('tag_id')->all();
+            $existing = Tag::query()->whereIn('id', array_keys($previous))->whereNotIn('id', $locked)->pluck('id')->all();
 
             $this->write(array_intersect_key($previous, array_flip($existing)));
 
             $model->delete();
-        });
+        }));
     }
 
     /**
@@ -176,6 +183,14 @@ class LiveryBatchResource extends AbstractDatabaseResource
      */
     protected function validated(array $input): array
     {
+        if ($input === []) {
+            $this->fail('nothing_to_apply');
+        }
+
+        if (count($input) > self::MAX_TAGS) {
+            $this->fail('too_many', ['max' => self::MAX_TAGS]);
+        }
+
         $changes = [];
 
         foreach ($input as $item) {
@@ -201,12 +216,14 @@ class LiveryBatchResource extends AbstractDatabaseResource
     }
 
     /**
-     * Write each tag's four values: core's color in one CASE update, Livery's
-     * three in one upsert. Never a query per tag.
+     * Write each tag's four values: core's color in one set-based CASE update
+     * on `tags`, Livery's three in one upsert. Never a query per tag.
      *
-     * 🚨 The CASE values are quoted by the driver, not trusted: an undo writes
-     * back core colors that were stored before Livery, and core accepts any text
-     * up to 50 characters there.
+     * The CASE update goes through the connection because Eloquent's update()
+     * cannot bind values inside an expression. Every value is a placeholder,
+     * and the table and columns are wrapped by the grammar, so the forum's
+     * table prefix applies. An undo writes back core colors stored before
+     * Livery, which core accepts as any text: bound, never interpolated.
      *
      * @param array<int, array{color: string|null, colorDark: string|null, textColor: string|null, textColorDark: string|null}> $changes
      */
@@ -216,20 +233,26 @@ class LiveryBatchResource extends AbstractDatabaseResource
             return;
         }
 
-        $query = Tag::query();
-        $pdo = $this->db->getPdo();
-        $case = 'CASE '.$query->getQuery()->getGrammar()->wrap('id');
+        $grammar = $this->db->getQueryGrammar();
+        $id = $grammar->wrap('id');
+        $cases = [];
+        $bindings = [];
 
-        foreach ($changes as $id => $entry) {
-            $case .= ' WHEN '.(int) $id.' THEN '.($entry['color'] === null ? 'NULL' : $pdo->quote($entry['color']));
+        foreach ($changes as $tagId => $entry) {
+            $cases[] = 'WHEN ? THEN ?';
+            array_push($bindings, $tagId, $entry['color']);
         }
 
-        $query->whereIn('id', array_keys($changes))->update(['color' => new Expression($case.' END')]);
+        $this->db->update(
+            'UPDATE '.$grammar->wrapTable('tags').' SET '.$grammar->wrap('color').' = CASE '.$id.' '.implode(' ', $cases).' END'
+            .' WHERE '.$id.' IN ('.implode(', ', array_fill(0, count($changes), '?')).')',
+            [...$bindings, ...array_keys($changes)]
+        );
 
         $rows = [];
-        foreach ($changes as $id => $entry) {
+        foreach ($changes as $tagId => $entry) {
             $rows[] = [
-                'tag_id' => $id,
+                'tag_id' => $tagId,
                 'color_dark' => $entry['colorDark'],
                 'text_color' => $entry['textColor'],
                 'text_color_dark' => $entry['textColorDark'],
@@ -239,8 +262,42 @@ class LiveryBatchResource extends AbstractDatabaseResource
         LiveryTag::query()->upsert($rows, ['tag_id'], ['color_dark', 'text_color', 'text_color_dark']);
     }
 
-    protected function fail(string $key): never
+    /**
+     * One change or undo at a time, so two admins can't snapshot or restore
+     * over each other.
+     *
+     * 🚨 Never waits: this runs inside an admin's request, and blocking would
+     * hold a PHP worker. A second change arriving meanwhile is refused with a
+     * message and can simply be retried.
+     *
+     * @template T
+     * @param callable(): T $callback
+     * @return T
+     */
+    protected function locked(callable $callback): mixed
     {
-        throw new ValidationException(['changes' => $this->translator->trans("ernestdefoe-livery.api.$key")]);
+        $store = $this->cache->getStore();
+
+        if (! $store instanceof LockProvider) {
+            return $callback();
+        }
+
+        $lock = $store->lock('livery-batches', 30);
+
+        if (! $lock->get()) {
+            $this->fail('busy');
+        }
+
+        try {
+            return $callback();
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /** @param array<string, mixed> $params */
+    protected function fail(string $key, array $params = []): never
+    {
+        throw new ValidationException(['changes' => $this->translator->trans("ernestdefoe-livery.api.$key", $params)]);
     }
 }

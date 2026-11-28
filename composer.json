@@ -26,6 +26,9 @@
         "flarum/core": "^2.0",
         "flarum/tags": "^2.0"
     },
+    "suggest": {
+        "ernestdefoe/bespoke": "Offers Bespoke's brand color as a starting point for tag palettes."
+    },
     "autoload": {
         "psr-4": {
             "ErnestDefoe\\Livery\\": "src/"
@@ -39,7 +42,10 @@
                 "name": "fas fa-palette",
                 "backgroundColor": "#7c3aed",
                 "color": "#fff"
-            }
+            },
+            "optional-dependencies": [
+                "ernestdefoe/bespoke"
+            ]
         }
     },
     "autoload-dev": {

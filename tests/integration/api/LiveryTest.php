@@ -269,6 +269,55 @@ class LiveryTest extends TestCase
     }
 
     #[Test]
+    public function more_tags_than_one_change_allows_is_refused_with_a_message(): void
+    {
+        $changes = array_fill(0, 1001, ['id' => 1, 'color' => '#000000']);
+
+        [$status, $doc] = $this->batch($changes);
+
+        $this->assertSame(422, $status);
+        $this->assertStringContainsString('too_many', json_encode($doc));
+        $this->assertSame('#e74c3c', Tag::query()->find(1)->color);
+    }
+
+    /** About 100 bytes of snapshot per tag: 800 tags overflow a MySQL TEXT column. */
+    #[Test]
+    public function a_change_to_hundreds_of_tags_can_be_undone(): void
+    {
+        $many = [];
+        for ($id = 1000; $id < 1800; $id++) {
+            $many[] = ['id' => $id, 'name' => "Tag $id", 'slug' => "tag-$id", 'position' => $id, 'parent_id' => null, 'color' => '#123abc'];
+        }
+        $this->prepareDatabase([Tag::class => $many]);
+
+        [$status, $doc] = $this->batch(array_map(fn ($t) => ['id' => $t['id'], 'color' => '#000000', 'colorDark' => 'auto'], $many));
+        $this->assertSame(201, $status, json_encode($doc));
+
+        [$status, $list] = $this->api('GET', '/api/livery-batches');
+        $this->assertSame(200, $status);
+        $this->assertSame(800, $list['data'][0]['attributes']['tagCount']);
+
+        $this->assertSame(204, $this->api('DELETE', '/api/livery-batches/'.$doc['data']['id'])[0]);
+        $this->assertSame(800, Tag::query()->where('color', '#123abc')->count());
+    }
+
+    #[Test]
+    public function undo_leaves_a_tag_locked_since_then_alone(): void
+    {
+        [, $doc] = $this->batch([
+            ['id' => 1, 'color' => '#336699'],
+            ['id' => 2, 'color' => '#aa3300'],
+        ]);
+
+        // Locked after the change: its new colors are now the ones to keep.
+        $this->patchTag(2, ['liveryLocked' => true]);
+
+        $this->assertSame(204, $this->api('DELETE', '/api/livery-batches/'.$doc['data']['id'])[0]);
+        $this->assertSame('#e74c3c', Tag::query()->find(1)->color);
+        $this->assertSame('#aa3300', Tag::query()->find(2)->color);
+    }
+
+    #[Test]
     public function members_and_guests_cannot_use_batches(): void
     {
         $this->assertContains($this->batch([['id' => 1, 'color' => '#000000']], 2)[0], [401, 403]);
