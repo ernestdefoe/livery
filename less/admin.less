@@ -1,0 +1,243 @@
+// Livery's admin page and Edit Tag fields. Colors come from Flarum's own
+// properties, so the page follows the admin's light and dark themes.
+
+.LiveryFields {
+  label {
+    display: block;
+    margin: 12px 0 6px;
+  }
+
+  .Select,
+  .FormControl {
+    width: 100%;
+  }
+
+  .Checkbox {
+    margin-top: 12px;
+  }
+
+  &-generate {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  &-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  &-preview {
+    margin-top: 14px;
+  }
+
+  &-surfaces {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  &-fix {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin-top: 8px;
+  }
+}
+
+.LiverySwatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+
+  // The light and dark page a pill sits on, whatever the admin's own scheme.
+  &--light,
+  &--dark {
+    padding: 8px 10px;
+    border-radius: var(--border-radius);
+    border: 1px solid var(--control-bg);
+  }
+
+  &--light {
+    background: #fff;
+  }
+
+  &--dark {
+    background: #16171a;
+  }
+
+  &-pill {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 2px 8px;
+    border-radius: var(--border-radius);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  &-ratio {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 4px;
+    white-space: nowrap;
+
+    &.is-ok {
+      background: #d9f2e1;
+      color: #14532d;
+    }
+
+    &.is-low {
+      background: #fde2e1;
+      color: #7f1d1d;
+    }
+  }
+
+  &--light &-ratio {
+    color: #1b1d21;
+  }
+
+  &--dark &-ratio.is-ok {
+    background: #14351f;
+    color: #a7e8bd;
+  }
+
+  &--dark &-ratio.is-low {
+    background: #3d1717;
+    color: #f7b4b0;
+  }
+}
+
+.LiveryPage {
+  &-section {
+    margin-bottom: 32px;
+
+    h3 {
+      color: var(--text-color);
+    }
+  }
+}
+
+.LiveryPalette {
+  display: grid;
+  grid-template-columns: ~"minmax(0, 300px)" minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+
+  @media (max-width: 900px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  &-controls,
+  &-preview {
+    min-width: 0;
+  }
+
+  &-controls .Select {
+    width: 100%;
+  }
+
+  &-controls .FormControl {
+    margin-top: 8px;
+  }
+
+  &-schemes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  &-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 16px;
+  }
+
+  &-summary {
+    color: var(--muted-color);
+    margin-top: 0;
+  }
+
+  &-head,
+  .LiveryRow {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    align-items: center;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--control-bg);
+  }
+
+  &-head {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted-color);
+  }
+}
+
+.LiveryChip {
+  border: 0;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  background: var(--control-bg);
+  color: var(--control-color);
+
+  &.is-active {
+    background: var(--primary-color);
+    color: var(--button-primary-color, #fff);
+  }
+}
+
+.LiveryRow {
+  > span {
+    min-width: 0;
+  }
+
+  &-name {
+    color: var(--text-color);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &--child &-name {
+    padding-left: 18px;
+    color: var(--muted-color);
+  }
+
+  em {
+    color: var(--muted-color);
+    font-size: 12px;
+  }
+
+  // Phones: the name on its own line, the three pills under it.
+  @media (max-width: 600px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+    &-name {
+      grid-column: ~"1 / -1";
+    }
+  }
+}
+
+.LiveryPalette-head {
+  @media (max-width: 600px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+    span:first-child {
+      display: none;
+    }
+  }
+}

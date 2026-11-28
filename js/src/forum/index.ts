@@ -1,0 +1,40 @@
+import app from 'flarum/forum/app';
+import { extend, override } from 'flarum/common/extend';
+import DiscussionHero from 'flarum/forum/components/DiscussionHero';
+import IndexSidebar from 'flarum/forum/components/IndexSidebar';
+import Tag from 'ext:flarum/tags/common/models/Tag';
+import TagHero from 'ext:flarum/tags/forum/components/TagHero';
+import sortTags from 'ext:flarum/tags/common/utils/sortTags';
+import Painter from './Painter';
+
+export { default as extend } from './extend';
+
+app.initializers.add('ernestdefoe-livery', () => {
+  const painter = new Painter();
+
+  // Every renderer asks the tag for its color, so this one wrapper reaches
+  // core's labels, tiles and heroes and every other extension's too.
+  override(Tag.prototype, 'color', function (this: Tag, original: () => string | null) {
+    return painter.paint(this, original());
+  });
+
+  // The heroes and the tag's New Discussion button are colored by core
+  // without a link to the tag, so they carry its slug for the text rule.
+  extend(TagHero.prototype, 'view', function (this: TagHero, vdom: any) {
+    const tag = this.attrs.model;
+    if (tag.color() && vdom?.attrs) vdom.attrs['data-livery'] = tag.slug();
+  });
+
+  extend(DiscussionHero.prototype, 'view', function (this: DiscussionHero, vdom: any) {
+    const tags = sortTags((this.attrs.discussion.tags() || []) as Tag[]);
+    if (tags[0]?.color() && vdom?.attrs) vdom.attrs['data-livery'] = tags[0].slug();
+  });
+
+  extend(IndexSidebar.prototype, 'items', function (items) {
+    const tag = (app as any).currentTag?.() as Tag | undefined;
+    if (!tag?.color() || !items.has('newDiscussion')) return;
+
+    const button = items.get('newDiscussion') as any;
+    if (button?.attrs) button.attrs['data-livery'] = tag.slug();
+  });
+});
