@@ -15,6 +15,10 @@ Pick a starting color and a scheme, and Livery colors every tag at once: you see
 - **Lock a tag** to keep its colors when you recolor the rest.
 - **Readable text on every tag.** Flarum picks black or white text with a quick brightness formula that leaves text too faint on many mid-tone colors: on `#e74c3c` red it picks white at 3.8:1, under the 4.5:1 that readable text needs. Livery picks by real contrast (WCAG), so every label reads. A tag can also have its own text color.
 - **Dark mode colors.** Leave tags as they are in dark mode (Flarum's default), let Livery soften each one so it sits well on a dark page, or give a tag a dark color of its own.
+![The Tags page: dark text where Flarum would put white text that's hard to read](screenshots/tags.png)
+
+![Dark mode with Adjust automatically: each tag keeps its hue, softened for a dark page](screenshots/dark.png)
+
 - **In the Edit Tag dialog**: Random, Light and Dark color buttons, the text and dark-mode choices, the lock, and a live preview on a light and a dark page, with an *Adjust the color* button when the text is hard to read.
 
 ![The Edit Tag dialog with Livery's fields under Flarum's Color field](screenshots/edit-tag.png)
