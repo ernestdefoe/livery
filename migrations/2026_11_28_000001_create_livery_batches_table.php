@@ -11,6 +11,7 @@ return Migration::createTable('livery_batches', function (Blueprint $table) {
     $table->increments('id');
     $table->unsignedInteger('user_id')->nullable();
     $table->mediumText('snapshot');
+    $table->unsignedInteger('tag_count')->default(0);
     $table->dateTime('created_at');
 
     $table->foreign('user_id')->references('id')->on('users')->nullOnDelete();

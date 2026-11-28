@@ -72,8 +72,9 @@ class LiveryBatchResource extends AbstractDatabaseResource
     {
         return [
             Schema\DateTime::make('createdAt'),
+            // Stored with the change, so listing changes never decodes their snapshots.
             Schema\Integer::make('tagCount')
-                ->get(fn (LiveryBatch $batch) => count($batch->snapshot ?? [])),
+                ->get(fn (LiveryBatch $batch) => $batch->tag_count),
 
             // The request's list of { id, color, colorDark, textColor, textColorDark }.
             Schema\Arr::make('changes')
@@ -132,6 +133,7 @@ class LiveryBatchResource extends AbstractDatabaseResource
             $this->write($changes);
 
             $model->snapshot = $snapshot;
+            $model->tag_count = count($snapshot);
             $model->user_id = $context->getActor()->id;
             $model->created_at = Carbon::now();
             $model->save();
@@ -154,6 +156,11 @@ class LiveryBatchResource extends AbstractDatabaseResource
     public function delete(object $model, OriginalContext $context): void
     {
         $this->locked(fn () => $this->db->transaction(function () use ($model) {
+            // Another admin may have undone it a moment ago.
+            if (! LiveryBatch::query()->whereKey($model->id)->exists()) {
+                $this->fail('already_undone');
+            }
+
             if (LiveryBatch::query()->where('id', '>', $model->id)->exists()) {
                 $this->fail('undo_newest_first');
             }
@@ -194,7 +201,9 @@ class LiveryBatchResource extends AbstractDatabaseResource
         $changes = [];
 
         foreach ($input as $item) {
-            if (! is_array($item) || ! isset($item['id']) || ! is_numeric($item['id'])) {
+            $id = is_array($item) ? filter_var($item['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) : false;
+
+            if ($id === false) {
                 $this->fail('unknown_tag');
             }
 
@@ -209,7 +218,7 @@ class LiveryBatchResource extends AbstractDatabaseResource
                 $entry[$key] = $value;
             }
 
-            $changes[(int) $item['id']] = $entry;
+            $changes[$id] = $entry;
         }
 
         return $changes;

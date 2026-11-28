@@ -39,8 +39,14 @@ export default class LiveryPage extends ExtensionPage {
 
     if (!baseColors()[this.base()]) this.base('custom');
 
-    this.loadTags();
-    this.loadBatches();
+    this.loadTags().catch(() => {
+      // The request already showed its error; show an empty palette rather than a spinner forever.
+      this.tags ??= [];
+      m.redraw();
+    });
+    this.loadBatches().catch(() => {
+      /* the request already showed its error, and there is simply nothing to undo */
+    });
   }
 
   content() {

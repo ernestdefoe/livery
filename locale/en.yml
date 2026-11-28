@@ -73,4 +73,5 @@ ernestdefoe-livery:
     undo_newest_first: Only the newest change can be undone. Undo the newer one first.
     nothing_to_apply: There are no tag colors to apply.
     too_many: "Livery recolors up to {max} tags in one change. Lock some tags, or turn on Only tags with no color yet, and apply again."
+    already_undone: That change was already undone.
     busy: Another color change is being saved. Try again in a moment.

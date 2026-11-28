@@ -11,6 +11,7 @@ use Flarum\Database\AbstractModel;
  * @property int $id
  * @property int|null $user_id
  * @property array<int, array{id: int, color: string|null, colorDark: string|null, textColor: string|null, textColorDark: string|null}> $snapshot
+ * @property int $tag_count
  * @property Carbon $created_at
  */
 class LiveryBatch extends AbstractModel
@@ -25,6 +26,7 @@ class LiveryBatch extends AbstractModel
     protected $casts = [
         'id' => 'integer',
         'user_id' => 'integer',
+        'tag_count' => 'integer',
         'snapshot' => 'array',
         'created_at' => 'datetime',
     ];
