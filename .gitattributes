@@ -2,3 +2,4 @@
 /screenshots export-ignore
 /tests export-ignore
 /.github export-ignore
+/.forgejo export-ignore

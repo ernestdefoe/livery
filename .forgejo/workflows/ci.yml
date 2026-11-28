@@ -1,0 +1,12 @@
+# Every check runs on git.ernestdefoe.online first; GitHub gets the commit only when all pass.
+# The CI itself lives in ONE place: ernestdefoe/ci on Forgejo (.forgejo/workflows/flarum.yml).
+name: CI
+on:
+  push: { branches: [main], tags: ['*'] }
+  workflow_dispatch:
+concurrency: { group: 'ci-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  flarum:
+    uses: ernestdefoe/ci/.forgejo/workflows/flarum.yml@main
+    with: { gh_repo: '${{ vars.GH_REPO }}' }
+    secrets: { GH_DEPLOY_KEY: '${{ secrets.GH_DEPLOY_KEY }}' }
