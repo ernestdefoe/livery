@@ -276,7 +276,7 @@ class LiveryTest extends TestCase
         [$status, $doc] = $this->batch($changes);
 
         $this->assertSame(422, $status);
-        $this->assertStringContainsString('too_many', json_encode($doc));
+        $this->assertSame($this->trans('too_many', ['max' => 1000]), $doc['errors'][0]['detail']);
         $this->assertSame('#e74c3c', Tag::query()->find(1)->color);
     }
 
@@ -331,5 +331,11 @@ class LiveryTest extends TestCase
     {
         $this->assertSame(204, $this->api('DELETE', '/api/tags/3')[0]);
         $this->assertNull($this->row(3));
+    }
+
+    /** A message as the forum renders it: the raw key on Flarum 2.0 (no strings loaded in tests), the English sentence on 2.x (default-language fallback). */
+    private function trans(string $key, array $params = []): string
+    {
+        return $this->app()->getContainer()->make('translator')->trans('ernestdefoe-livery.api.'.$key, $params);
     }
 }
