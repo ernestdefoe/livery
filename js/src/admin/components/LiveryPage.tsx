@@ -260,15 +260,14 @@ export default class LiveryPage extends ExtensionPage {
 
     this.locking.add(id);
 
-    tag
-      .save({ liveryLocked: !tag.attribute<boolean>('liveryLocked') })
-      .catch(() => {
-        /* the request already showed its error, and the model is back as it was */
-      })
-      .finally(() => {
-        this.locking.delete(id);
-        m.redraw();
-      });
+    // Saved or not, the button is free again and shows the stored lock: on a
+    // failed save the model is already back as it was, and the request showed its error.
+    const settle = () => {
+      this.locking.delete(id);
+      m.redraw();
+    };
+
+    tag.save({ liveryLocked: !tag.attribute<boolean>('liveryLocked') }).then(settle, settle);
   }
 
   private apply(changed: Row[]) {
