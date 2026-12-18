@@ -8,6 +8,7 @@ import Select from 'flarum/common/components/Select';
 import Switch from 'flarum/common/components/Switch';
 import humanTime from 'flarum/common/helpers/humanTime';
 import classList from 'flarum/common/utils/classList';
+import extractText from 'flarum/common/utils/extractText';
 import Stream from 'flarum/common/utils/Stream';
 import type Tag from 'ext:flarum/tags/common/models/Tag';
 import type LiveryBatch from '../../common/models/LiveryBatch';
@@ -33,6 +34,8 @@ export default class LiveryPage extends ExtensionPage {
   private shadeChildren = true;
   private onlyUncolored = false;
   private busy = false;
+  /** Tags whose lock is being saved: their button waits for the answer. */
+  private locking = new Set<string>();
 
   oninit(vnode: m.Vnode<ExtensionPageAttrs, this>) {
     super.oninit(vnode);
@@ -190,19 +193,34 @@ export default class LiveryPage extends ExtensionPage {
   private rowView(row: Row) {
     const name = row.tag.name();
     const dark = row.next ? darkColorFor(row.next, keptDarkChoice(row.tag), this.setting('ernestdefoe-livery.dark_mode')()) : null;
-    const none = <em>{t('preview.none')}</em>;
+    // A fresh vnode for each cell: Mithril breaks the DOM when one vnode is drawn twice.
+    const none = () => <em>{t('preview.none')}</em>;
+    const lockLabel = extractText(t(row.locked ? 'preview.unlock' : 'preview.lock', { name }));
 
     return (
       <div className={classList('LiveryRow', row.child && 'LiveryRow--child', row.locked && 'LiveryRow--locked')}>
         <span className="LiveryRow-name">
-          {row.locked && <i className="fas fa-lock" aria-label={t('preview.locked')} />} {name}
+          <button
+            type="button"
+            className={classList('LiveryRow-lock', row.locked && 'is-locked')}
+            aria-pressed={row.locked ? 'true' : 'false'}
+            aria-label={lockLabel}
+            title={lockLabel}
+            // Not disabled while it saves: a disabled button drops keyboard focus.
+            aria-busy={this.locking.has(row.tag.id()!) ? 'true' : undefined}
+            disabled={this.busy}
+            onclick={() => this.toggleLock(row.tag)}
+          >
+            <i className={row.locked ? 'fas fa-lock' : 'fas fa-lock-open'} aria-hidden="true" />
+          </button>
+          <span className="LiveryRow-label">{name}</span>
         </span>
         <span className="LiveryRow-now">
-          {row.now ? <Swatch bg={row.now} text={this.text(row.now, row.tag.attribute<string | null>('liveryTextColor'))} label={name} /> : none}
+          {row.now ? <Swatch bg={row.now} text={this.text(row.now, row.tag.attribute<string | null>('liveryTextColor'))} label={name} /> : none()}
         </span>
-        <span className="LiveryRow-light">{row.next ? <Swatch bg={row.next} text={this.text(row.next, keptText(row))} label={name} /> : none}</span>
+        <span className="LiveryRow-light">{row.next ? <Swatch bg={row.next} text={this.text(row.next, keptText(row))} label={name} /> : none()}</span>
         <span className="LiveryRow-dark">
-          {dark ? <Swatch bg={dark} text={this.text(dark, keptText(row, true))} label={name} surface="dark" /> : none}
+          {dark ? <Swatch bg={dark} text={this.text(dark, keptText(row, true))} label={name} surface="dark" /> : none()}
         </span>
       </div>
     );
@@ -228,6 +246,29 @@ export default class LiveryPage extends ExtensionPage {
       autoText: this.autoText(),
       tokens: adminTokens(),
     });
+  }
+
+  /**
+   * Lock or unlock one tag right here, as the Edit Tag dialog would: one
+   * PATCH of the tag. The store changes at once (and back if the save fails),
+   * so the preview and the summary follow without a reload, and the Edit Tag
+   * dialog opens with the same lock because it reads the same model.
+   */
+  private toggleLock(tag: Tag) {
+    const id = tag.id()!;
+    if (this.locking.has(id)) return;
+
+    this.locking.add(id);
+
+    tag
+      .save({ liveryLocked: !tag.attribute<boolean>('liveryLocked') })
+      .catch(() => {
+        /* the request already showed its error, and the model is back as it was */
+      })
+      .finally(() => {
+        this.locking.delete(id);
+        m.redraw();
+      });
   }
 
   private apply(changed: Row[]) {

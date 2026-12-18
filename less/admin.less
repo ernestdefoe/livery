@@ -230,7 +230,14 @@
   }
 
   &-name {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     color: var(--text-color);
+  }
+
+  &-label {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -239,6 +246,53 @@
   &--child &-name {
     padding-left: 18px;
     color: var(--muted-color);
+  }
+
+  // The padlock: open and faint when the tag can be recolored, closed and
+  // solid when it is locked. 32px square so a thumb can hit it on a phone.
+  &-lock {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--border-radius);
+    background: transparent;
+    color: var(--muted-color);
+    font-size: 13px;
+    cursor: pointer;
+    opacity: 0.7;
+
+    &:hover,
+    &:focus-visible {
+      opacity: 1;
+      background: var(--control-bg);
+      color: var(--control-color);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--primary-color);
+      outline-offset: 1px;
+    }
+
+    &.is-locked {
+      opacity: 1;
+      background: var(--control-bg);
+      border-color: var(--muted-color);
+      color: var(--text-color);
+    }
+
+    &[aria-busy='true'] {
+      cursor: progress;
+    }
+
+    &:disabled {
+      cursor: default;
+      opacity: 0.4;
+    }
   }
 
   em {

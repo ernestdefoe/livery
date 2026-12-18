@@ -166,6 +166,60 @@ class LiveryTest extends TestCase
         $this->assertSame($counts[1], $counts[20]);
     }
 
+    /** The padlock on the Color every tag page: one PATCH locks, the next unlocks, nothing else moves. */
+    #[Test]
+    public function the_lock_toggles_with_one_request_each_way_and_keeps_the_other_values(): void
+    {
+        /** @var ConnectionInterface $db */
+        $db = $this->app()->getContainer()->make(ConnectionInterface::class);
+
+        foreach ([3, 1] as $id) { // 3 has a Livery row already, 1 has none yet
+            foreach ([true, false] as $locked) {
+                $db->flushQueryLog();
+                $db->enableQueryLog();
+                [$status, $doc] = $this->patchTag($id, ['liveryLocked' => $locked]);
+                $db->disableQueryLog();
+
+                $this->assertSame(200, $status, json_encode($doc));
+                $this->assertSame($locked, $doc['data']['attributes']['liveryLocked']);
+                $this->assertSame($locked, $this->row($id)->locked);
+
+                $livery = array_filter($db->getQueryLog(), fn ($q) => str_contains($q['query'], 'livery_tags'));
+                $writes = array_filter($livery, fn ($q) => ! preg_match('/^\s*select/i', $q['query']));
+                $this->assertCount(1, $writes, 'one write per toggle');
+                $this->assertLessThanOrEqual(2, count($livery), 'one write and one read');
+            }
+        }
+
+        // Locking touched nothing else: the tag's colors and its other Livery values are as they were.
+        $this->assertSame('#123456', Tag::query()->find(3)->color);
+        $this->assertSame('#654321', $this->row(3)->color_dark);
+        $this->assertSame('#ffffff', $this->row(3)->text_color);
+        $this->assertSame('#e74c3c', Tag::query()->find(1)->color);
+        $this->assertNull($this->row(1)->color_dark);
+    }
+
+    #[Test]
+    public function a_tag_locked_from_the_page_is_skipped_by_color_every_tag_until_unlocked(): void
+    {
+        $this->patchTag(1, ['liveryLocked' => true]);
+        $this->assertSame(422, $this->batch([['id' => 1, 'color' => '#000000']])[0]);
+        $this->assertSame('#e74c3c', Tag::query()->find(1)->color);
+
+        $this->patchTag(1, ['liveryLocked' => false]);
+        $this->assertSame(201, $this->batch([['id' => 1, 'color' => '#000000']])[0]);
+        $this->assertSame('#000000', Tag::query()->find(1)->color);
+    }
+
+    #[Test]
+    public function a_member_cannot_lock_a_tag(): void
+    {
+        [$status] = $this->patchTag(1, ['liveryLocked' => true], 2);
+
+        $this->assertContains($status, [401, 403]);
+        $this->assertNull($this->row(1));
+    }
+
     #[Test]
     public function a_batch_recolors_tags_and_undo_puts_everything_back(): void
     {
