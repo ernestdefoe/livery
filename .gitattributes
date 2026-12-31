@@ -3,3 +3,4 @@
 /tests export-ignore
 /.github export-ignore
 /.forgejo export-ignore
+/js/tests export-ignore

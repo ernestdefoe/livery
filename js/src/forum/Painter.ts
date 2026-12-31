@@ -4,6 +4,7 @@ import type Tag from 'ext:flarum/tags/common/models/Tag';
 import { coreIsDark, parseHex } from '../common/colors';
 import { darkColorFor, textFor } from '../common/look';
 import { readTokens, type Tokens } from '../common/tokens';
+import { tagTextCss } from './textCss';
 
 /**
  * Paints every tag the page renders.
@@ -75,24 +76,8 @@ export default class Painter {
     if (!text) {
       this.rules.delete(slug);
     } else {
-      const s = cssString(slug);
       const core = coreIsDark(bg, tokens.threshold) ? tokens.onDark : tokens.onLight;
-
-      // Always: --tag-text for anything that paints a tag's color itself (Postcards' panel).
-      let css = `[data-tag-vars="${s}"]{--tag-text:${text}}`;
-
-      // Only where core would pick differently, so a theme's own tag styling is left alone otherwise.
-      if (text !== core) {
-        // A link to a tag with a non-Latin slug may carry it percent-encoded.
-        const hrefs = [...new Set([slug, encodeURIComponent(slug)])].map(cssString);
-        const selectors = hrefs.flatMap((h) => [`a.TagLabel[href$="/t/${h}"]`, `.TagTile:has(>a.TagTile-info[href$="/t/${h}"])`]);
-
-        css +=
-          `${selectors.join(',')},[data-livery="${s}"]` +
-          `{--contrast-color:${text}!important;--tag-color:${text}!important;color:${text}!important}`;
-      }
-
-      this.rules.set(slug, css);
+      this.rules.set(slug, tagTextCss(slug, bg, text, core));
     }
 
     this.flush();
@@ -119,9 +104,4 @@ export default class Painter {
   private readTokens(): Tokens {
     return (this.tokens ??= readTokens());
   }
-}
-
-/** A value safe inside a double-quoted CSS string: quotes, backslashes and line breaks escaped as code points. */
-function cssString(value: string): string {
-  return value.replace(/["\\\n\r\f]/g, (c) => `\\${c.charCodeAt(0).toString(16)} `);
 }

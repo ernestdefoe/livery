@@ -7,7 +7,8 @@
     "build": "webpack --mode production",
     "format": "prettier --write src",
     "format-check": "prettier --check src",
-    "check-typings": "tsc --noEmit --project tsconfig.json"
+    "check-typings": "tsc --noEmit --project tsconfig.json",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test --experimental-strip-types tests/*.test.ts"
   },
   "devDependencies": {
     "@flarum/prettier-config": "^1.0.0",
